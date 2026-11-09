@@ -1,0 +1,19 @@
+MHTML Shell Extension - WebView2 Runtime notice
+
+This installer includes a copy of the Microsoft Edge WebView2 Runtime
+(Fixed Version), which is licensed by Microsoft Corporation under the
+Microsoft Software License Terms for the Microsoft Edge WebView2 Runtime.
+
+By continuing with the installation, you agree to those license terms.
+The license terms are available at:
+https://developer.microsoft.com/microsoft-edge/api/eula/webview2
+
+Microsoft Corporation is not the vendor of this application;
+this application is not produced, endorsed, or supported by Microsoft.
+
+Required notice (Microsoft SmartScreen):
+This software includes the Microsoft Edge WebView2 Runtime, which includes
+Microsoft Defender SmartScreen. SmartScreen may collect and send information
+about your use to Microsoft as disclosed in the Microsoft Privacy Statement
+(https://aka.ms/privacy) and the Microsoft Edge Privacy Whitepaper
+(https://learn.microsoft.com/microsoft-edge/privacy-whitepaper#smartscreen).

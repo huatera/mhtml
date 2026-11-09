@@ -16,43 +16,54 @@ namespace MhtmlShellHelper;
 internal static class Program
 {
     // 类级别静态方法，供 Main 和其他静态方法（如 TryForwardToExistingInstance）共用
-    // 固定版运行时路径（exe 旁的 WebView2 文件夹）。
-    // 注意：csproj 里的 WebView2.Runtime.X64 包是残缺的（缺 msedge.dll，
-    // 因为它的 Core 依赖包把 contentFiles 声明成了空占位符 _._），
-    // 用它初始化必然 CO_E_SERVER_EXEC_FAILURE。
-    // 所以默认返回 null = 使用系统 Evergreen 运行时；
-    // 只有显式设置 MHTML_FORCE_FIXED_WV2=1 或传 --fixed-wv2 才用固定版（供以后修好包再用）。
+    // WebView2 运行时选择：
+    //  - 自包含安装：exe 旁 WebView2 文件夹里是完整固定版运行时 → 直接用（不依赖系统运行时）；
+    //  - 否则返回 null → 使用系统 Evergreen 运行时。
+    // 调试：MHTML_FORCE_FIXED_WV2=1 或 --fixed-wv2 强制固定版（不完整时回落 Evergreen）。
     internal static string? wv2RuntimePath;
-    static bool? wv2ForceFixed;
 
     internal static string? GetWv2RuntimePath()
     {
-        if (wv2ForceFixed == null)
+        if (wv2RuntimePath != null) return wv2RuntimePath;
+
+        bool forceFixed = false;
         {
             var env = Environment.GetEnvironmentVariable("MHTML_FORCE_FIXED_WV2");
-            bool flag = env == "1";
-            if (!flag)
+            forceFixed = env == "1";
+            if (!forceFixed)
             {
                 foreach (var a in Environment.GetCommandLineArgs())
                 {
-                    if (string.Equals(a, "--fixed-wv2", StringComparison.OrdinalIgnoreCase)) { flag = true; break; }
+                    if (string.Equals(a, "--fixed-wv2", StringComparison.OrdinalIgnoreCase)) { forceFixed = true; break; }
                 }
             }
-            wv2ForceFixed = flag;
         }
-        if (wv2ForceFixed != true) return null;   // 默认：Evergreen
 
-        if (wv2RuntimePath != null) return wv2RuntimePath;
-        var p = Path.Combine(AppContext.BaseDirectory, "WebView2");
-        if (!Directory.Exists(p)) return null;
-        // 校验关键引擎文件存在，缺了就退回 Evergreen
-        if (!File.Exists(Path.Combine(p, "msedge.dll")))
+        var local = Path.Combine(AppContext.BaseDirectory, "WebView2");
+        string? pick = null;
+        if (File.Exists(Path.Combine(local, "msedge.dll")))
+            pick = local;
+        else if (Directory.Exists(local))
         {
-            ChildLog("fixed runtime missing msedge.dll, fallback to Evergreen");
-            return null;
+            try
+            {
+                foreach (var d in Directory.GetDirectories(local, "Microsoft.WebView2.FixedVersionRuntime.*"))
+                {
+                    if (File.Exists(Path.Combine(d, "msedge.dll"))) { pick = d; break; }
+                }
+            }
+            catch { }
         }
-        wv2RuntimePath = p;
-        return wv2RuntimePath;
+        if (pick != null && File.Exists(Path.Combine(pick, "msedgewebview2.exe")))
+        {
+            wv2RuntimePath = pick;
+            ChildLog("using fixed runtime: " + pick);
+            return pick;
+        }
+
+        if (forceFixed)
+            ChildLog("fixed runtime requested but incomplete at " + local + "; falling back to Evergreen");
+        return null;   // 默认：系统 Evergreen 运行时
     }
 
     // --- 本机共享 UNC -> 本地路径（精确映射）---

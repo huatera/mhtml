@@ -28,6 +28,7 @@ MhtmlPreviewShim/*.dll*
 # ========== Installer payloads (large; rebuild locally) ==========
 installer/output/
 installer/redist/
+installer/wv2fixed/
 
 # ========== Legacy folders, kept locally but not tracked ==========
 _backup_rename/

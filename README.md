@@ -9,7 +9,7 @@ Open `.mht` / `.mhtml` web archives in a fast, dark-mode-friendly viewer — and
 | `MhtmlShellHelper/` | Main viewer — C# WinForms (`net8.0-windows`) on WebView2: tabs, dark mode, element inspector, share credentials, single-instance handling. |
 | `MhtmlPreviewShim/` | Native C++ COM shim: Explorer preview-pane handler + thumbnail provider. Spawns the viewer for rendering; keeps .NET out of Explorer. |
 | `MhtmlPreviewHandler/` | Early pure-.NET preview handler prototype (historical; superseded by the native shim). |
-| `installer/` | Inno Setup script. Default build bundles the small Microsoft WebView2 bootstrapper; `/DOFFLINE=1` bundles the full runtime installer instead. |
+| `installer/` | Inno Setup script. Default build bundles the small Microsoft WebView2 bootstrapper; `/DOFFLINE=1` bundles the full runtime installer; `/DSELF_CONTAINED=1` bundles the Fixed Version runtime (no system runtime needed). |
 
 ## Features
 
@@ -45,6 +45,9 @@ iscc MhtmlShellExt.iss
 
 :: Installer — offline (bundles the full WebView2 runtime installer, ~250 MB)
 iscc /DOFFLINE=1 MhtmlShellExt.iss
+
+:: Installer — self-contained (bundles the WebView2 Fixed Version runtime; no system runtime needed)
+iscc /DSELF_CONTAINED=1 MhtmlShellExt.iss
 ```
 
 `build.bat` expects Visual Studio 2022 Community at the default path — adjust the `set VS=` line if yours differs.
