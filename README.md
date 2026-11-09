@@ -52,6 +52,8 @@ iscc /DSELF_CONTAINED=1 MhtmlShellExt.iss
 
 `build.bat` expects Visual Studio 2022 Community at the default path — adjust the `set VS=` line if yours differs.
 
+For the **self-contained** build, populate `installer\wv2fixed\runtime` with the extracted WebView2 Fixed Version runtime folder (name must match `Wv2FixedDir` in the script): download the runtime cab from [Microsoft's WebView2 page](https://developer.microsoft.com/microsoft-edge/webview2/) and expand it with `expand.exe -F:* <cab> <dest>`. These files are not tracked in this repository.
+
 ## Usage
 
 - Open a file: `MhtmlShellHelper.exe <file>` (or drag onto the window / double-click an associated file).
