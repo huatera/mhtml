@@ -117,6 +117,9 @@ begin
     // at an old DLL location, causing helper launch to fail.
     Exec('cmd.exe', '/c reg delete "HKCU\Software\Classes\CLSID\{#ThumbClsid}" /f & reg delete "HKCU\Software\Classes\CLSID\{#PreviewClsid}" /f',
          '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    // Remove orphaned uninstall entry left by pre-release builds (old AppId).
+    Exec('cmd.exe', '/c reg delete "HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{B4E1F2A3-8C5D-4E7F-A1B2-9C3D4E5F6A7B}_is1" /f',
+         '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   end;
   if CurStep = ssPostInstall then
   begin
