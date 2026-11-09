@@ -12,6 +12,18 @@
 #define ThumbCategory "{{e357fccd-a995-4576-b01f-234630154e96}"
 #define PreviewCategory "{{8895b1c6-b41f-4c1c-a562-0d564250836f}"
 
+; --- WebView2 payload selection ---
+; Default: bundle the small Microsoft bootstrapper (~2 MB); it downloads the runtime
+;          only when the target machine does not have WebView2 yet.
+; Offline build: compile with  iscc /DOFFLINE=1  to bundle the full runtime installer.
+#ifdef OFFLINE
+#define WebView2Payload "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+#define BuildSuffix "-offline"
+#else
+#define WebView2Payload "MicrosoftEdgeWebView2Setup.exe"
+#define BuildSuffix ""
+#endif
+
 [Setup]
 AppId={{D7000D65-3894-451F-8C75-7917698BA4A1}
 AppName={#MyAppName}
@@ -22,7 +34,7 @@ DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 DisableDirPage=no
 OutputDir=output
-OutputBaseFilename=MhtmlShellExt-Setup-{#MyAppVersion}
+OutputBaseFilename=MhtmlShellExt-Setup-{#MyAppVersion}{#BuildSuffix}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -46,8 +58,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Source: "..\MhtmlPreviewShim\{#MyShimDll}"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
 ; C# helper 全套 (self-contained .NET 8 runtime + WebView2 依赖)
 Source: "..\publish\MhtmlShellHelper\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs restartreplace uninsrestartdelete
-; WebView2 Runtime installer (备用，检测不到才装)
-Source: "redist\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
+; WebView2 payload (installed only if the helper self-test reports the runtime missing)
+Source: "redist\{#WebView2Payload}"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
 [Registry]
 ; --- Thumbnail Provider CLSID ---
@@ -87,7 +99,7 @@ Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\PreviewHandlers";
 ; Step 1: self-test - let helper try to init WebView2. Exit 0 = OK, exit 1 = failed (writes flag file).
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--selftest"; StatusMsg: "Verifying WebView2 Runtime..."; Flags: runhidden waituntilterminated
 ; Step 2: only install WebView2 if self-test failed
-Filename: "{tmp}\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft Edge WebView2 Runtime..."; Flags: waituntilterminated; Check: WebView2SelfTestFailed
+Filename: "{tmp}\{#WebView2Payload}"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft Edge WebView2 Runtime..."; Flags: waituntilterminated; Check: WebView2SelfTestFailed
 ; Step 3: re-run self-test after installing WebView2 to confirm it works
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--selftest"; StatusMsg: "Re-verifying WebView2 Runtime..."; Flags: runhidden waituntilterminated; Check: WebView2SelfTestFailed
 
@@ -152,6 +164,22 @@ begin
   begin
     Exec('cmd.exe', '/c start explorer.exe', '', SW_HIDE, ewNoWait, ResultCode);
   end;
+end;
+
+// --- Final check: if the runtime is still missing after all steps (e.g. the online
+// bootstrapper could not download it), point the user at the manual / offline options ---
+procedure DeinitializeSetup();
+var
+  FlagPath: String;
+begin
+  FlagPath := ExpandConstant('{tmp}') + '\mhtml-selftest-failed.flag';
+  if not FileExists(FlagPath) then
+    FlagPath := ExpandConstant('{%TEMP}') + '\mhtml-selftest-failed.flag';
+  if FileExists(FlagPath) and (not WizardSilent) then
+    MsgBox('WebView2 Runtime is still missing.' + #13#10 + #13#10 +
+           'Install it from https://developer.microsoft.com/microsoft-edge/webview2/ ' +
+           '(or use the offline installer package), then run this setup again.',
+           mbError, MB_OK);
 end;
 
 
