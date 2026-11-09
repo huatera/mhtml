@@ -32,6 +32,12 @@ ArchitecturesAllowed=x64
 UninstallDisplayName={#MyAppName}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 MinVersion=10.0.17763
+SetupIconFile=..\MhtmlShellHelper\app.ico
+VersionInfoVersion=1.0.0.0
+VersionInfoDescription=MHTML Shell Extension Setup
+VersionInfoProductName=MHTML Shell Extension
+VersionInfoProductVersion=1.0.0
+VersionInfoCompany=MhtmlShellExt
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -120,6 +126,10 @@ begin
     // Remove orphaned uninstall entry left by pre-release builds (old AppId).
     Exec('cmd.exe', '/c reg delete "HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{B4E1F2A3-8C5D-4E7F-A1B2-9C3D4E5F6A7B}_is1" /f',
          '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    // Remove stale uninstaller files from pre-release installs (old AppId).
+    // The new installer creates its own unins000.* in the target directory.
+    DeleteFile(ExpandConstant('{app}\unins000.exe'));
+    DeleteFile(ExpandConstant('{app}\unins000.dat'));
   end;
   if CurStep = ssPostInstall then
   begin
