@@ -25,10 +25,6 @@ MhtmlPreviewShim/*.dll*
 *.old-*
 *.locked-*
 
-# ========== Node / Electron ==========
-node_modules/
-.electron-user-data/
-
 # ========== Installer payloads (large; rebuild locally) ==========
 installer/output/
 installer/redist/
@@ -39,4 +35,3 @@ WinFormsApp1/
 
 # ========== Misc ==========
 *.log
-mhtml-editor/converted-test.html
