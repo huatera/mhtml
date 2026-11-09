@@ -1,0 +1,20 @@
+{
+  "name": "mhtml-editor",
+  "version": "0.1.0",
+  "description": "MHTML visual editor prototype",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "electron": "^38.8.6"
+  },
+  "dependencies": {
+    "grapesjs": "^0.22.13",
+    "mhtml-to-html": "^2.1.0"
+  }
+}

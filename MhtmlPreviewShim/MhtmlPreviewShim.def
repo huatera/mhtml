@@ -1,0 +1,4 @@
+LIBRARY MhtmlPreviewShim
+EXPORTS
+    DllGetClassObject   PRIVATE
+    DllCanUnloadNow     PRIVATE

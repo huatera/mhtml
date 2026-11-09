@@ -1,0 +1,42 @@
+# ========== Build outputs ==========
+[Bb]in/
+[Oo]bj/
+publish/
+publish_new/
+staging/
+.vs/
+*.user
+*.suo
+
+# ========== Native build intermediates ==========
+*.obj
+*.exp
+*.lib
+*.pdb
+*.ilk
+
+# ========== Native shim compiled outputs (rebuild with build.bat) ==========
+MhtmlPreviewShim/*.dll*
+
+# ========== Development snapshots / backups ==========
+*.bak
+*.bak-*
+*.bak.*
+*.old-*
+*.locked-*
+
+# ========== Node / Electron ==========
+node_modules/
+.electron-user-data/
+
+# ========== Installer payloads (large; rebuild locally) ==========
+installer/output/
+installer/redist/
+
+# ========== Legacy folders, kept locally but not tracked ==========
+_backup_rename/
+WinFormsApp1/
+
+# ========== Misc ==========
+*.log
+mhtml-editor/converted-test.html

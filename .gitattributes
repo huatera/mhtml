@@ -1,0 +1,27 @@
+# Normalize line endings
+* text=auto
+
+# Source code
+*.cs text
+*.cpp text
+*.h text
+*.js text
+*.json text
+*.html text
+*.md text
+*.txt text
+*.reg text
+*.def text
+
+# Windows-only files keep CRLF
+*.bat text eol=crlf
+*.sln text eol=crlf
+*.csproj text eol=crlf
+*.iss text eol=crlf
+
+# Binary files
+*.ico binary
+*.png binary
+*.jpg binary
+*.dll binary
+*.exe binary
