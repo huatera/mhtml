@@ -1,1 +1,68 @@
-# MHTML Viewer & Shell ExtensionOpen `.mht` / `.mhtml` web archives in a fast, dark-mode-friendly viewer — and get previews + thumbnails right inside Windows Explorer. Built on Microsoft Edge WebView2.## Components| Folder | What it is ||---|---|| `MhtmlShellHelper/` | Main viewer — C# WinForms (`net8.0-windows`) on WebView2: tabs, dark mode, element inspector, share credentials, single-instance handling. || `MhtmlPreviewShim/` | Native C++ COM shim: Explorer preview-pane handler + thumbnail provider. Spawns the viewer for rendering; keeps .NET out of Explorer. || `MhtmlPreviewHandler/` | Early pure-.NET preview handler prototype (historical; superseded by the native shim). || `installer/` | Inno Setup script for a one-file installer (compiled output not tracked). |## Features**Viewer**- Tabbed viewing; drag & drop; single-instance (later files open as tabs).- **Dark mode** across menus, tabs, inspector, and (where the page allows) the archived content; dark title bar on Windows 10 1903+.- **Block external navigation** (on by default): `http(s)` links inside archives won't jump the viewer; local resources still load.- Lightweight **edit mode**: bold / italic / underline, element inspector with apply / hide / delete.- **SMB share support**: store per-host credentials (DPAPI-encrypted, per Windows user) and auto-connect when an archive lives on a NAS / share — works even from the low-integrity preview host.**Explorer integration**- Preview pane for `.mht` / `.mhtml`.- Thumbnails for `.mht` / `.mhtml` (rendered by a helper-side WebView2 host process).## BuildRequirements: Windows 10 (1903+) / 11 (x64), .NET SDK 8, Visual Studio 2022 with C++ tools for the shim, Inno Setup 6 (optional, for the installer).```bat:: Viewer (debug)dotnet build MhtmlShellHelper\MhtmlShellHelper.csproj -c Debug:: Viewer (self-contained release)dotnet publish MhtmlShellHelper\MhtmlShellHelper.csproj -c Release -r win-x64 --self-contained true:: Native shim (rebuild MhtmlPreviewShim.dll)cd MhtmlPreviewShimbuild.bat````build.bat` expects Visual Studio 2022 Community at the default path — adjust the `set VS=` line if yours differs.## Usage- Open a file: `MhtmlShellHelper.exe <file>` (or drag onto the window / double-click an associated file).- Explorer preview: enable the Preview Pane, then select an `.mht` file.- Store credentials for a share: `MhtmlShellHelper.exe --set-cred HOST USER PASSWORD`- List stored credentials: `MhtmlShellHelper.exe --list-cred`- Settings live in `%LocalAppData%\MhtmlViewer\settings.json` (dark mode, block-external-navigation).## How it works (short version)- The viewer renders archives in WebView2 and patches WebView2's keys / drag-drop / navigation behavior so it feels like a document viewer rather than a browser.- The Explorer preview handler is a native shim that starts `MhtmlShellHelper.exe --preview <hwnd> <file>`; the helper renders into the preview pane. The shim also implements `IThumbnailProvider`; a helper-side `--thumb-server` keeps one WebView2 warm for fast thumbnails.- Network-share credentials are encrypted with DPAPI (current user) and used via `WNetAddConnection2`, so they also work from `prevhost.exe` (low integrity).## Known limitations- Dark title bar requires Windows 10 1903+.- Previewing archives on SMB shares without stored credentials fails (the low-integrity host cannot prompt); use `--set-cred`.- WinForms tab headers use a simplified dark style (native control limitation).- Very fast successive launches can occasionally open a second window instead of adding a tab (single-instance race).## LicenseNot decided yet — add a license file before distributing.
+# MHTML Viewer & Shell Extension
+
+Open `.mht` / `.mhtml` web archives in a fast, dark-mode-friendly viewer — and get previews + thumbnails right inside Windows Explorer. Built on Microsoft Edge WebView2.
+
+## Components
+
+| Folder | What it is |
+|---|---|
+| `MhtmlShellHelper/` | Main viewer — C# WinForms (`net8.0-windows`) on WebView2: tabs, dark mode, element inspector, share credentials, single-instance handling. |
+| `MhtmlPreviewShim/` | Native C++ COM shim: Explorer preview-pane handler + thumbnail provider. Spawns the viewer for rendering; keeps .NET out of Explorer. |
+| `MhtmlPreviewHandler/` | Early pure-.NET preview handler prototype (historical; superseded by the native shim). |
+| `installer/` | Inno Setup script for a one-file installer (compiled output not tracked). |
+
+## Features
+
+**Viewer**
+- Tabbed viewing; drag & drop; single-instance (later files open as tabs).
+- **Dark mode** across menus, tabs, inspector, and (where the page allows) the archived content; dark title bar on Windows 10 1903+.
+- **Block external navigation** (on by default): `http(s)` links inside archives won't jump the viewer; local resources still load.
+- Lightweight **edit mode**: bold / italic / underline, element inspector with apply / hide / delete.
+- **SMB share support**: store per-host credentials (DPAPI-encrypted, per Windows user) and auto-connect when an archive lives on a NAS / share — works even from the low-integrity preview host.
+
+**Explorer integration**
+- Preview pane for `.mht` / `.mhtml`.
+- Thumbnails for `.mht` / `.mhtml` (rendered by a helper-side WebView2 host process).
+
+## Build
+
+Requirements: Windows 10 (1903+) / 11 (x64), .NET SDK 8, Visual Studio 2022 with C++ tools for the shim, Inno Setup 6 (optional, for the installer).
+
+```bat
+:: Viewer (debug)
+dotnet build MhtmlShellHelper\MhtmlShellHelper.csproj -c Debug
+
+:: Viewer (self-contained release)
+dotnet publish MhtmlShellHelper\MhtmlShellHelper.csproj -c Release -r win-x64 --self-contained true
+
+:: Native shim (rebuild MhtmlPreviewShim.dll)
+cd MhtmlPreviewShim
+build.bat
+```
+
+`build.bat` expects Visual Studio 2022 Community at the default path — adjust the `set VS=` line if yours differs.
+
+## Usage
+
+- Open a file: `MhtmlShellHelper.exe <file>` (or drag onto the window / double-click an associated file).
+- Explorer preview: enable the Preview Pane, then select an `.mht` file.
+- Store credentials for a share: `MhtmlShellHelper.exe --set-cred HOST USER PASSWORD`
+- List stored credentials: `MhtmlShellHelper.exe --list-cred`
+- Settings live in `%LocalAppData%\MhtmlViewer\settings.json` (dark mode, block-external-navigation).
+
+## How it works (short version)
+
+- The viewer renders archives in WebView2 and patches WebView2's keys / drag-drop / navigation behavior so it feels like a document viewer rather than a browser.
+- The Explorer preview handler is a native shim that starts `MhtmlShellHelper.exe --preview <hwnd> <file>`; the helper renders into the preview pane. The shim also implements `IThumbnailProvider`; a helper-side `--thumb-server` keeps one WebView2 warm for fast thumbnails.
+- Network-share credentials are encrypted with DPAPI (current user) and used via `WNetAddConnection2`, so they also work from `prevhost.exe` (low integrity).
+
+## Known limitations
+
+- Dark title bar requires Windows 10 1903+.
+- Previewing archives on SMB shares without stored credentials fails (the low-integrity host cannot prompt); use `--set-cred`.
+- WinForms tab headers use a simplified dark style (native control limitation).
+- Very fast successive launches can occasionally open a second window instead of adding a tab (single-instance race).
+
+## License
+
+Not decided yet — add a license file before distributing.
