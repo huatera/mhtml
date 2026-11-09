@@ -1,5 +1,5 @@
 ﻿; MHTML Shell Extension Setup
-; 鎻愪緵 .mht/.mhtml 鏂囦欢鐨勮祫婧愮鐞嗗櫒棰勮绐楁牸 + 缂╃暐鍥?
+; 提供 .mht/.mhtml 文件的资源管理器预览窗格 + 缩略图
 #define MyAppName "MHTML Shell Extension"
 #define MyAppVersion "1.0.0"
 #define MyAppPublisher "MhtmlShellExt"
@@ -38,9 +38,9 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Files]
 ; C++ shim DLL
 Source: "..\MhtmlPreviewShim\{#MyShimDll}"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
-; C# helper 鍏ㄥ (self-contained .NET 8 runtime + WebView2 渚濊禆)
+; C# helper 全套 (self-contained .NET 8 runtime + WebView2 依赖)
 Source: "..\publish\MhtmlShellHelper\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs restartreplace uninsrestartdelete
-; WebView2 Runtime installer (澶囩敤锛屾娴嬩笉鍒版墠瑁?
+; WebView2 Runtime installer (备用，检测不到才装)
 Source: "redist\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
 [Registry]
@@ -58,15 +58,15 @@ Root: HKLM; Subkey: "Software\Classes\CLSID\{#PreviewClsid}\InprocServer32"; Val
 Root: HKLM; Subkey: "Software\Classes\CLSID\{#PreviewClsid}\InprocServer32"; ValueType: string; ValueName: "ThreadingModel"; ValueData: "Apartment"
 
 
-; --- .mht 鍏宠仈 ---
+; --- .mht 关联 ---
 Root: HKLM; Subkey: "Software\Classes\.mht\shellex\{#PreviewCategory}"; ValueType: string; ValueName: ""; ValueData: "{#PreviewClsid}"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "Software\Classes\.mht\shellex\{#ThumbCategory}"; ValueType: string; ValueName: ""; ValueData: "{#ThumbClsid}"; Flags: uninsdeletekey
 
-; --- .mhtml 鍏宠仈 ---
+; --- .mhtml 关联 ---
 Root: HKLM; Subkey: "Software\Classes\.mhtml\shellex\{#PreviewCategory}"; ValueType: string; ValueName: ""; ValueData: "{#PreviewClsid}"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "Software\Classes\.mhtml\shellex\{#ThumbCategory}"; ValueType: string; ValueName: ""; ValueData: "{#ThumbClsid}"; Flags: uninsdeletekey
 
-; --- mhtmlfile ProgID Thumbnail Provider (鍙姞 Thumbnail, Preview 淇濈暀绯荤粺 Edge handler) ---
+; --- mhtmlfile ProgID Thumbnail Provider (只加 Thumbnail, Preview 保留系统 Edge handler) ---
 Root: HKLM; Subkey: "Software\Classes\mhtmlfile\shellex\{#ThumbCategory}"; ValueType: string; ValueName: ""; ValueData: "{#ThumbClsid}"; Flags: uninsdeletekey
 
 ; --- UserChoice fallback: .mht default ProgID is MSEdgeMHT on Edge-installed systems ---
@@ -86,7 +86,7 @@ Filename: "{tmp}\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Parameters: "/si
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--selftest"; StatusMsg: "Re-verifying WebView2 Runtime..."; Flags: runhidden waituntilterminated; Check: WebView2SelfTestFailed
 
 [UninstallRun]
-; 鍗歌浇鍓?kill helper 鍜?dllhost锛岄伩鍏嶆枃浠堕攣
+; 卸载前 kill helper 和 dllhost，避免文件锁
 Filename: "{cmd}"; Parameters: "/c taskkill /F /IM {#MyAppExeName} 2>nul & taskkill /F /IM dllhost.exe 2>nul"; Flags: runhidden; RunOnceId: "KillHelperOnUninstall"
 
 [Code]
@@ -102,7 +102,7 @@ begin
   Result := FileExists(FlagPath);
 end;
 
-// 瑁呭墠 kill 鐩稿叧杩涚▼锛岄伩鍏?DLL 琚攣
+// 装前 kill 相关进程，避免 DLL 被锁
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
@@ -123,7 +123,7 @@ begin
   end;
   if CurStep = ssPostInstall then
   begin
-    // 閫氱煡 Shell 鍒锋柊
+    // 通知 Shell 刷新
     Exec('cmd.exe', '/c start explorer.exe', '', SW_HIDE, ewNoWait, ResultCode);
   end;
 end;

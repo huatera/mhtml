@@ -1941,7 +1941,7 @@ bool inspectorMode;
         }
     }
 
-    // Home 页 HTML 抽成常量方便复用（顺便修好乱码 —— Step 4b 会一起改）
+    // Home 页 HTML
     const string HomeHtml = """
 <!doctype html>
 <html>
@@ -1986,27 +1986,6 @@ kbd{background:var(--kbd-bg);color:var(--fg);border:1px solid var(--kbd-bd);bord
         inspectorPanel.Visible = false;
         if (inspectBtn != null) inspectBtn.Visible = false;
         wv.CoreWebView2?.NavigateToString(HomeHtml);
-        return;
-        wv.CoreWebView2?.NavigateToString("""
-<!doctype html>
-<html>
-<head>
-<meta charset="utf-8">
-<style>
-body{background:white;color:#222;font-family:Segoe UI,Microsoft YaHei,sans-serif;padding:32px}
-button{padding:10px 20px;font-size:14px}
-kbd{background:#eee;border:1px solid #bbb;border-radius:3px;padding:2px 5px}
-</style>
-</head>
-<body>
-<h2>MHTML Viewer / Editor</h2>
-<p>鎵撳紑 .mht / .mhtml 鏂囦欢銆?/p>
-<button autofocus onclick="window.chrome.webview.postMessage('open')">Open File</button>
-<p>涔熷彲浠ユ妸鏂囦欢鎷栬繘绐楀彛銆?/p>
-<p>蹇嵎閿細<kbd>Ctrl+O</kbd> 鎵撳紑锛?kbd>Ctrl+E</kbd> 缂栬緫妯″紡锛?kbd>Ctrl+S</kbd> 淇濆瓨 MHTML锛?kbd>F12</kbd> DevTools銆?/p>
-</body>
-</html>
-""");
     }
 
     void OpenDialog()
@@ -2103,7 +2082,7 @@ kbd{background:#eee;border:1px solid #bbb;border-radius:3px;padding:2px 5px}
     {
         if (wv.CoreWebView2 == null) return;
         try { await wv.CoreWebView2.ExecuteScriptAsync(js); }
-        catch (Exception ex) { MessageBox.Show(this, "鑴氭湰鎵ц澶辫触锛歕n" + ex.Message); }
+        catch (Exception ex) { MessageBox.Show(this, "脚本执行失败：\n" + ex.Message); }
     }
 
     async Task SaveMhtml()
@@ -2130,11 +2109,11 @@ kbd{background:#eee;border:1px solid #bbb;border-radius:3px;padding:2px 5px}
             var data = doc.RootElement.GetProperty("data").GetString() ?? "";
 
             await File.WriteAllTextAsync(d.FileName, data);
-            MessageBox.Show(this, "宸蹭繚瀛?MHTML锛歕n" + d.FileName);
+            MessageBox.Show(this, "已保存 MHTML：\n" + d.FileName);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "淇濆瓨 MHTML 澶辫触锛歕n" + ex.Message);
+            MessageBox.Show(this, "保存 MHTML 失败：\n" + ex.Message);
         }
     }
 
@@ -2157,11 +2136,11 @@ kbd{background:#eee;border:1px solid #bbb;border-radius:3px;padding:2px 5px}
             var json = await wv.CoreWebView2.ExecuteScriptAsync("document.documentElement.outerHTML");
             var html = JsonSerializer.Deserialize<string>(json) ?? "";
             await File.WriteAllTextAsync(d.FileName, "<!doctype html>\n" + html);
-            MessageBox.Show(this, "宸蹭繚瀛?HTML锛歕n" + d.FileName);
+            MessageBox.Show(this, "已保存 HTML：\n" + d.FileName);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "淇濆瓨 HTML 澶辫触锛歕n" + ex.Message);
+            MessageBox.Show(this, "保存 HTML 失败：\n" + ex.Message);
         }
     }
 

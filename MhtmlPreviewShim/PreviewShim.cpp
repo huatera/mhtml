@@ -1,4 +1,4 @@
-﻿// MHTML Preview Handler 鈥?native C++ shim
+﻿// MHTML Preview Handler — native C++ shim
 // Loaded by Explorer / prevhost.exe. Does NOT load .NET CLR.
 // In DoPreview(), it spawns MhtmlShellHelper.exe --preview <hwnd> <file>
 // to render the actual MHTML content inside the preview pane.
@@ -25,7 +25,7 @@ static void DllRelease() { InterlockedDecrement(&g_cRefModule); }
 // --- Debug log to C:\Temp\mhtml-shim.log ---
 static void ShimLog(const char* msg)
 {
-    // Use GetTempPathA 鈥?Low IL prevhost has its own IL-isolated temp that's always writable
+    // Use GetTempPathA — Low IL prevhost has its own IL-isolated temp that's always writable
     char path[MAX_PATH] = {0};
     DWORD n = GetTempPathA(MAX_PATH, path);
     if (n == 0 || n >= MAX_PATH) {

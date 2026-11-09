@@ -74,11 +74,11 @@ static HBITMAP LoadPngAsHBitmap(const std::wstring& path)
     UINT h = bmp.GetHeight();
     if (w == 0 || h == 0) return nullptr;
 
-    // 寤?32-bit top-down BGRA DIB section (Shell thumbcache 瑕佹眰)
+    // 建 32-bit top-down BGRA DIB section (Shell thumbcache 要求)
     BITMAPINFO bi = {};
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
     bi.bmiHeader.biWidth = (LONG)w;
-    bi.bmiHeader.biHeight = -(LONG)h;   // 璐熷€?= top-down
+    bi.bmiHeader.biHeight = -(LONG)h;   // 负值 = top-down
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
     bi.bmiHeader.biCompression = BI_RGB;
@@ -88,7 +88,7 @@ static HBITMAP LoadPngAsHBitmap(const std::wstring& path)
     { char buf[128]; wsprintfA(buf, "CreateDIBSection w=%u h=%u hbmp=%p pBits=%p", w, h, hbmp, pBits); ThumbLog(buf); }
     if (!hbmp || !pBits) { if (hbmp) DeleteObject(hbmp); return nullptr; }
 
-    // LockBits 鎷疯礉鍍忕礌 (GDI+ PixelFormat32bppPARGB = 棰勪箻 alpha, Shell 鏈熸湜杩欎釜)
+    // LockBits 拷贝像素 (GDI+ PixelFormat32bppPARGB = 预乘 alpha, Shell 期望这个)
     Gdiplus::Rect rc(0, 0, (INT)w, (INT)h);
     Gdiplus::BitmapData bd = {};
     bd.Width = w;
