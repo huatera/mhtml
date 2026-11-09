@@ -3,12 +3,12 @@ Windows Registry Editor Version 5.00
 ; NOTE: replace C:\Path\To\Repo with your checkout path before importing.
 
 ; --- CLSID registration for the native shim COM class ---
-[HKEY_CLASSES_ROOT\CLSID\{D3A9F1B2-4C7E-4A8B-9F2D-1E6B3A5C7D9E}]
+[HKEY_CLASSES_ROOT\CLSID\{D8D3B567-1C2A-4F90-B32D-A1090EC92EE0}]
 @="MHTML Preview Handler (native shim)"
 "AppID"="{6d2b5079-2f0b-48dd-ab7f-97cec514d30b}"
 "DisplayName"="MHTML Preview Handler"
 
-[HKEY_CLASSES_ROOT\CLSID\{D3A9F1B2-4C7E-4A8B-9F2D-1E6B3A5C7D9E}\InprocServer32]
+[HKEY_CLASSES_ROOT\CLSID\{D8D3B567-1C2A-4F90-B32D-A1090EC92EE0}\InprocServer32]
 @="C:\\Path\\To\\Repo\\MhtmlPreviewShim\\MhtmlPreviewShim.dll"
 "ThreadingModel"="Apartment"
 
@@ -18,11 +18,11 @@ Windows Registry Editor Version 5.00
 
 ; --- Associate .mhtml / .mht with this preview handler ---
 [HKEY_CLASSES_ROOT\.mhtml\shellex\{8895b1c6-b41f-4c1c-a562-0d564250836f}]
-@="{D3A9F1B2-4C7E-4A8B-9F2D-1E6B3A5C7D9E}"
+@="{D8D3B567-1C2A-4F90-B32D-A1090EC92EE0}"
 
 [HKEY_CLASSES_ROOT\.mht\shellex\{8895b1c6-b41f-4c1c-a562-0d564250836f}]
-@="{D3A9F1B2-4C7E-4A8B-9F2D-1E6B3A5C7D9E}"
+@="{D8D3B567-1C2A-4F90-B32D-A1090EC92EE0}"
 
 ; --- Explorer allow-list for preview handlers ---
 [HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\PreviewHandlers]
-"{D3A9F1B2-4C7E-4A8B-9F2D-1E6B3A5C7D9E}"="MHTML Preview Handler (native shim)"
+"{D8D3B567-1C2A-4F90-B32D-A1090EC92EE0}"="MHTML Preview Handler (native shim)"

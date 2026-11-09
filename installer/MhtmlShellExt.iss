@@ -6,14 +6,14 @@
 #define MyAppExeName "MhtmlShellHelper.exe"
 #define MyShimDll "MhtmlPreviewShim.dll"
 
-#define ThumbClsid "{{A7E4B8C1-3D9F-4E2A-8B5C-6F1D2E3A4B5C}"
-#define PreviewClsid "{{D3A9F1B2-4C7E-4A8B-9F2D-1E6B3A5C7D9E}"
+#define ThumbClsid "{{12908858-3F96-45DD-8D3E-C3D43B3897D1}"
+#define PreviewClsid "{{D8D3B567-1C2A-4F90-B32D-A1090EC92EE0}"
 #define PreviewAppId "{{6d2b5079-2f0b-48dd-ab7f-97cec514d30b}"
 #define ThumbCategory "{{e357fccd-a995-4576-b01f-234630154e96}"
 #define PreviewCategory "{{8895b1c6-b41f-4c1c-a562-0d564250836f}"
 
 [Setup]
-AppId={{B4E1F2A3-8C5D-4E7F-A1B2-9C3D4E5F6A7B}
+AppId={{D7000D65-3894-451F-8C75-7917698BA4A1}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}

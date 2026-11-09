@@ -7,7 +7,7 @@ using MhtmlPreviewHandler.ComInterop;
 namespace MhtmlPreviewHandler;
 
 [ComVisible(true)]
-[Guid("D3A9F1B2-4C7E-4A8B-9F2D-1E6B3A5C7D9E")]
+[Guid("D8D3B567-1C2A-4F90-B32D-A1090EC92EE0")]
 [ClassInterface(ClassInterfaceType.None)]
 [ProgId("MhtmlPreviewHandler.Handler")]
 public partial class MhtmlPreviewHandlerImpl : IPreviewHandler, IInitializeWithFile, IObjectWithSite, IPreviewHandlerVisuals
