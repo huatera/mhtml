@@ -2,6 +2,18 @@
 
 Open `.mht` / `.mhtml` web archives in a fast, dark-mode-friendly viewer — and get previews + thumbnails right inside Windows Explorer. Built on Microsoft Edge WebView2.
 
+## Explorer preview
+
+The same `.mht` archive in Explorer — before / after:
+
+**Before** — garbled text, images blocked, no thumbnails:
+
+![Before: garbled text, images blocked, no thumbnails](assets/explorer-preview-before.jpg)
+
+**After** — correct text, images rendered, working thumbnails:
+
+![After: correct text, images rendered, working thumbnails](assets/explorer-preview-after.jpg)
+
 ## Components
 
 | Folder | What it is |
