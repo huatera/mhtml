@@ -77,4 +77,4 @@ For the **self-contained** build, populate `installer\wv2fixed\runtime` with the
 
 ## License
 
-Not decided yet — add a license file before distributing.
+MIT — see [LICENSE](LICENSE). The bundled WebView2 components are Microsoft software and remain subject to Microsoft terms; see `installer/WebView2Notice.txt`.
