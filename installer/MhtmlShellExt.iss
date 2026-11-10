@@ -63,6 +63,11 @@ LicenseFile=WebView2Notice.txt
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+ShellRestartNotice=To install or update the shell extension, Setup will briefly restart Windows Explorer.%n%n安装/更新外壳扩展需要短暂重启资源管理器：桌面与任务栏会消失一下，已打开的文件夹窗口会被关闭。%n%nClick OK to continue, or Cancel to abort the installation. / 点击 OK 继续，点击 Cancel 放弃安装。
+ShellRestartCancelled=Setup was cancelled before restarting Windows Explorer. / 已取消：安装程序未重启资源管理器。
+
 [Files]
 ; C++ shim DLL
 Source: "..\MhtmlPreviewShim\{#MyShimDll}"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
@@ -142,6 +147,34 @@ begin
   Result := FileExists(FlagPath);
 end;
 
+
+// Ask the user before the install step that restarts Windows Explorer (the shell),
+// because it closes open Explorer windows and briefly hides the desktop.
+// Silent installs skip this; /SUPPRESSMSGBOXES also auto-continues.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if WizardSilent then
+    Exit;
+  if SuppressibleMsgBox(CustomMessage('ShellRestartNotice'), mbConfirmation, MB_OKCANCEL, IDOK) = IDCANCEL then
+    Result := CustomMessage('ShellRestartCancelled');
+end;
+
+// Stop WebView2 processes running from the bundled runtime ({app}\WebView2), so its
+// files are not locked when a previous self-contained install is overwritten or removed.
+procedure StopBundledWebView2();
+var
+  ResultCode: Integer;
+  Dir: String;
+  Cmd: String;
+begin
+  Dir := ExpandConstant('{app}\WebView2');
+  if not DirExists(Dir) then
+    Exit;
+  Cmd := '-NoProfile -ExecutionPolicy Bypass -Command ' + AddQuotes(Format('Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Where-Object { $_.Path -like ''%s\*'' } | Stop-Process -Force -ErrorAction SilentlyContinue', [Dir]));
+  Exec('powershell.exe', Cmd, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
 // 装前 kill 相关进程，避免 DLL 被锁
 procedure CurStepChanged(CurStep: TSetupStep);
 var
@@ -151,6 +184,7 @@ begin
   begin
     Exec('cmd.exe', '/c taskkill /F /IM MhtmlShellHelper.exe & taskkill /F /IM dllhost.exe & taskkill /F /IM explorer.exe',
          '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    StopBundledWebView2();
     Sleep(1000);
     // Clean up stale per-user COM CLSID overrides from previous dev/staging installs.
     // These would otherwise shadow the HKLM installed registration and point Explorer
@@ -185,6 +219,7 @@ begin
   begin
     Exec('cmd.exe', '/c taskkill /F /IM MhtmlShellHelper.exe',
          '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    StopBundledWebView2();
     Sleep(1000);
   end;
   if CurUninstallStep = usPostUninstall then
