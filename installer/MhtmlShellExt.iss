@@ -74,6 +74,8 @@ ShellRestartCancelled=Setup was cancelled before restarting Windows Explorer. / 
 Source: "..\MhtmlPreviewShim\{#MyShimDll}"; DestDir: "{app}"; Flags: ignoreversion restartreplace uninsrestartdelete
 ; C# helper 全套 (self-contained .NET 8 runtime + WebView2 依赖)
 Source: "..\publish\MhtmlShellHelper\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs restartreplace uninsrestartdelete
+; MIT license: must accompany all copies of the software
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 #ifdef SELF_CONTAINED
 ; Fixed Version runtime (self-contained; the helper uses it directly, no runtime install)
 Source: "wv2fixed\runtime\{#Wv2FixedDir}\*"; DestDir: "{app}\WebView2"; Flags: ignoreversion recursesubdirs createallsubdirs
