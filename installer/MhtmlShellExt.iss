@@ -51,6 +51,7 @@ ArchitecturesAllowed=x64
 UninstallDisplayName={#MyAppName}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 MinVersion=10.0.17763
+CloseApplications=no
 SetupIconFile=..\MhtmlShellHelper\app.ico
 VersionInfoVersion=1.0.0.0
 VersionInfoDescription=MHTML Shell Extension Setup
@@ -65,7 +66,7 @@ LicenseFile=WebView2Notice.txt
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-ShellRestartNotice=To install or update the shell extension, Setup will briefly restart Windows Explorer.%n%n安装/更新外壳扩展需要短暂重启资源管理器：桌面与任务栏会消失一下，已打开的文件夹窗口会被关闭。%n%nClick OK to continue, or Cancel to abort the installation. / 点击 OK 继续，点击 Cancel 放弃安装。
+ShellRestartNotice=To install or update the shell extension, Setup will close the running viewer and briefly restart Windows Explorer.%n%n安装/更新外壳扩展需要关闭正在运行的查看器，并短暂重启资源管理器：桌面与任务栏会消失一下，已打开的文件夹窗口会被关闭。%n%nClick OK to continue, or Cancel to abort the installation. / 点击 OK 继续，点击 Cancel 放弃安装。
 ShellRestartCancelled=Setup was cancelled before restarting Windows Explorer. / 已取消：安装程序未重启资源管理器。
 
 [Files]
@@ -135,6 +136,9 @@ Filename: "{app}\{#MyAppExeName}"; Parameters: "--selftest"; StatusMsg: "Re-veri
 Filename: "{cmd}"; Parameters: "/c taskkill /F /IM {#MyAppExeName} 2>nul & taskkill /F /IM dllhost.exe 2>nul"; Flags: runhidden; RunOnceId: "KillHelperOnUninstall"
 
 [Code]
+var
+  gKilledExplorer: Boolean;
+
 // Returns True if helper --selftest wrote the failure flag file.
 // Single source of truth for "do we need to install WebView2?"
 function WebView2SelfTestFailed: Boolean;
@@ -147,18 +151,6 @@ begin
   Result := FileExists(FlagPath);
 end;
 
-
-// Ask the user before the install step that restarts Windows Explorer (the shell),
-// because it closes open Explorer windows and briefly hides the desktop.
-// Silent installs skip this; /SUPPRESSMSGBOXES also auto-continues.
-function PrepareToInstall(var NeedsRestart: Boolean): String;
-begin
-  Result := '';
-  if WizardSilent then
-    Exit;
-  if SuppressibleMsgBox(CustomMessage('ShellRestartNotice'), mbConfirmation, MB_OKCANCEL, IDOK) = IDCANCEL then
-    Result := CustomMessage('ShellRestartCancelled');
-end;
 
 // Stop WebView2 processes running from the bundled runtime ({app}\WebView2), so its
 // files are not locked when a previous self-contained install is overwritten or removed.
@@ -173,6 +165,28 @@ begin
     Exit;
   Cmd := '-NoProfile -ExecutionPolicy Bypass -Command ' + AddQuotes(Format('Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Where-Object { $_.Path -like ''%s\*'' } | Stop-Process -Force -ErrorAction SilentlyContinue', [Dir]));
   Exec('powershell.exe', Cmd, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+// Ask the user before closing the viewer and restarting Windows Explorer (the shell),
+// because it closes open Explorer windows and briefly hides the desktop. Silent installs
+// skip the prompt. Then, before any files are copied, stop our processes so nothing keeps
+// the files we are about to replace locked.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Result := '';
+  if not WizardSilent then
+  begin
+    if SuppressibleMsgBox(CustomMessage('ShellRestartNotice'), mbConfirmation, MB_OKCANCEL, IDOK) = IDCANCEL then
+    begin
+      Result := CustomMessage('ShellRestartCancelled');
+      Exit;
+    end;
+  end;
+  gKilledExplorer := True;
+  Exec('cmd.exe', '/c taskkill /F /IM MhtmlShellHelper.exe & taskkill /F /IM dllhost.exe & taskkill /F /IM explorer.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  StopBundledWebView2();
 end;
 
 // 装前 kill 相关进程，避免 DLL 被锁
@@ -233,7 +247,12 @@ end;
 procedure DeinitializeSetup();
 var
   FlagPath: String;
+  ResultCode: Integer;
 begin
+  // If Explorer was stopped for the install but Setup could not finish cleanly,
+  // bring the shell back so the user is not left with an empty desktop.
+  if gKilledExplorer and (FindWindowByClassName('Shell_TrayWnd') = 0) then
+    Exec('cmd.exe', '/c start explorer.exe', '', SW_HIDE, ewNoWait, ResultCode);
   FlagPath := ExpandConstant('{tmp}') + '\mhtml-selftest-failed.flag';
   if not FileExists(FlagPath) then
     FlagPath := ExpandConstant('{%TEMP}') + '\mhtml-selftest-failed.flag';
