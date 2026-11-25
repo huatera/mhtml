@@ -161,12 +161,29 @@ var
   ResultCode: Integer;
   Dir: String;
   Cmd: String;
+  Ps: String;
+  I: Integer;
 begin
   Dir := ExpandConstant('{app}\WebView2');
   if not DirExists(Dir) then
     Exit;
-  Cmd := '-NoProfile -ExecutionPolicy Bypass -Command ' + AddQuotes(Format('Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Where-Object { $_.Path -like ''%s\*'' } | Stop-Process -Force -ErrorAction SilentlyContinue', [Dir]));
-  Exec('powershell.exe', Cmd, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  // WebView2 spawns helper processes (msedgewebview2.exe, UtcDecoderHost.exe, ...)
+  // that can outlive the browser process they belong to. Such an orphan keeps a DLL
+  // from our bundled runtime mapped and then blocks an upgrade with
+  // "DeleteFile failed; code 5 (access denied)".
+  // Sweep by *loaded module path* rather than by process name or .Path, which also
+  // catches processes whose executable lives in System32 but loaded our runtime.
+  // Inno Setup is 32-bit, so ask for the 64-bit PowerShell to enumerate 64-bit modules.
+  Cmd := '-NoProfile -ExecutionPolicy Bypass -Command ' + AddQuotes(Format('$d=''%s''; Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $p=$_; try { if ($p.Modules | Where-Object { $_.FileName -like (''*'' + $d + ''\*'') }) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } } catch {} }', [Dir]));
+  Ps := ExpandConstant('{win}') + '\sysnative\WindowsPowerShell\v1.0\powershell.exe';
+  if not FileExists(Ps) then
+    Ps := 'powershell.exe';
+  // Several passes: a dying browser process can respawn a utility process.
+  for I := 1 to 3 do
+  begin
+    Exec(Ps, Cmd, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    Sleep(250);
+  end;
 end;
 
 // Ask the user before closing the viewer and restarting Windows Explorer (the shell),
