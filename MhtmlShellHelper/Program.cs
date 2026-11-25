@@ -333,6 +333,7 @@ internal static class Program
 
         if (args.Length >= 3 && args[0] == "--preview")
         {
+            CleanupStaleUdfDirs();
             IntPtr parentHwnd = IntPtr.Zero;
             try
             {
@@ -397,6 +398,33 @@ internal static class Program
         // 我是主实例（或 fallback 独立启动），主 Mutex 保持到进程结束
         Application.Run(new MainForm(args));
         GC.KeepAlive(startupMutex);
+    }
+
+    // Helper processes are sometimes killed (installer / shell / taskkill) instead of
+    // exiting on their own, which leaves their per-process WebView2 data folder behind.
+    // Sweep folders whose owning process is gone, at helper start-up.
+    internal static void CleanupStaleUdfDirs()
+    {
+        try
+        {
+            var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                                    "AppData", "LocalLow", "MhtmlPreviewShim");
+            if (!Directory.Exists(root)) return;
+            foreach (var dir in Directory.GetDirectories(root))
+            {
+                var name = Path.GetFileName(dir);
+                int dash = name.LastIndexOf('-');
+                if (dash < 0 || dash == name.Length - 1) continue;
+                if (!int.TryParse(name.Substring(dash + 1), out int pid)) continue;
+                if (pid == Environment.ProcessId) continue;
+                bool alive;
+                try { using var p = System.Diagnostics.Process.GetProcessById(pid); alive = !p.HasExited; }
+                catch { alive = false; }
+                if (alive) continue;
+                try { Directory.Delete(dir, true); } catch { }
+            }
+        }
+        catch { }
     }
 
     // per-user 单实例：Mutex 名带用户 SID，避免多用户干扰

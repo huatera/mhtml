@@ -60,6 +60,7 @@ public static class ThumbnailServer
     public static void Run()
     {
         Log("Run start");
+        Program.CleanupStaleUdfDirs();
 
         hwnd = CreateWindowExW(0, "STATIC", "MhtmlThumbServerHost",
             WS_POPUP | WS_CLIPCHILDREN,
