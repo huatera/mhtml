@@ -17,6 +17,16 @@ void ThumbDllRelease() { InterlockedDecrement(&g_cRefModule); }
 
 void ThumbLog(const char* msg)
 {
+    // Debug logging is opt-in: opening/closing a file on every call was both
+    // slow and needless handle churn inside explorer.exe.
+    static int dbgOn = -1;
+    if (dbgOn < 0)
+    {
+        char v[8] = {0};
+        dbgOn = (GetEnvironmentVariableA("MHTML_SHIM_DEBUG", v, 7) > 0 && v[0] == '1') ? 1 : 0;
+    }
+    if (dbgOn == 0) return;
+
     char path[MAX_PATH] = {0};
     DWORD n = GetTempPathA(MAX_PATH, path);
     if (n == 0 || n >= MAX_PATH) strcpy_s(path, "C:\\Windows\\Temp\\");
@@ -36,6 +46,25 @@ void ThumbLog(const char* msg)
         WriteFile(h, line.data(), (DWORD)line.size(), &w, nullptr);
         CloseHandle(h);
     }
+}
+
+// GDI+ must be initialised exactly once per process. Calling GdiplusStartup /
+// GdiplusShutdown around *every* GetThumbnail call leaks a little internal
+// state and creates/destroys a hook thread on each cycle -- over a long
+// Explorer session with many thumbnails that is what made the host process
+// grow without bound.
+static ULONG_PTR g_gdiplusToken = 0;
+
+static BOOL CALLBACK InitGdiplusOnce(PINIT_ONCE, PVOID, PVOID*)
+{
+    Gdiplus::GdiplusStartupInput si;
+    return Gdiplus::GdiplusStartup(&g_gdiplusToken, &si, nullptr) == Gdiplus::Ok ? TRUE : FALSE;
+}
+
+static void EnsureGdiplus()
+{
+    static INIT_ONCE s_once = INIT_ONCE_STATIC_INIT;
+    InitOnceExecuteOnce(&s_once, InitGdiplusOnce, nullptr, nullptr);
 }
 
 static std::wstring GetHelperExePath()
@@ -114,7 +143,20 @@ CMhtmlThumbnailProvider::~CMhtmlThumbnailProvider() {
 IFACEMETHODIMP_(ULONG) CMhtmlThumbnailProvider::AddRef() { return InterlockedIncrement(&m_cRef); }
 IFACEMETHODIMP_(ULONG) CMhtmlThumbnailProvider::Release() { ULONG n=InterlockedDecrement(&m_cRef); if(n==0)delete this; return n; }
 
+// Monotonic counter so two thumbnails requested in the same millisecond can
+// never collide on the same temp file name.
+static LONG g_tempSeq = 0;
+static DWORD NextTempSeq() { return (DWORD)InterlockedIncrement(&g_tempSeq); }
+
+// Drop the temp copy from a previous Initialize() on this same instance.
+static void DropTempFile(std::wstring& file, bool& isTemp)
+{
+    if (isTemp && !file.empty()) DeleteFileW(file.c_str());
+    isTemp = false;
+}
+
 IFACEMETHODIMP CMhtmlThumbnailProvider::Initialize(LPCWSTR p, DWORD) {
+    DropTempFile(m_file, m_tempFile);
     m_file = p ? p : L"";
     m_tempFile = false;
     ThumbLog("InitializeWithFile called");
@@ -125,10 +167,13 @@ IFACEMETHODIMP CMhtmlThumbnailProvider::Initialize(IStream* pStream, DWORD) {
     ThumbLog("InitializeWithStream called");
     if (!pStream) return E_INVALIDARG;
 
+    // Re-initialising must not strand the previous temp copy.
+    DropTempFile(m_file, m_tempFile);
+
     wchar_t tempDir[MAX_PATH] = {0};
     GetTempPathW(MAX_PATH, tempDir);
     wchar_t tempPath[MAX_PATH] = {0};
-    wsprintfW(tempPath, L"%smhtml-src-%lu-%lu.mhtml", tempDir, GetCurrentProcessId(), GetTickCount());
+    wsprintfW(tempPath, L"%smhtml-src-%lu-%lu.mhtml", tempDir, GetCurrentProcessId(), NextTempSeq());
 
     HANDLE h = CreateFileW(tempPath, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE) { ThumbLog("stream: CreateFile failed"); return E_FAIL; }
@@ -157,6 +202,7 @@ IFACEMETHODIMP CMhtmlThumbnailProvider::Initialize(IShellItem* psi, DWORD) {
     LPWSTR pszPath = nullptr;
     HRESULT hr = psi->GetDisplayName(SIGDN_FILESYSPATH, &pszPath);
     if (FAILED(hr) || !pszPath) { ThumbLog("item: GetDisplayName failed"); return hr; }
+    DropTempFile(m_file, m_tempFile);
     m_file = pszPath;
     m_tempFile = false;
     CoTaskMemFree(pszPath);
@@ -201,7 +247,7 @@ IFACEMETHODIMP CMhtmlThumbnailProvider::GetThumbnail(UINT cx, HBITMAP* phbmp, WT
     wchar_t tempDir[MAX_PATH] = {0};
     GetTempPathW(MAX_PATH, tempDir);
     wchar_t outPath[MAX_PATH] = {0};
-    wsprintfW(outPath, L"%smhtml-thumb-%lu-%lu.png", tempDir, GetCurrentProcessId(), GetTickCount());
+    wsprintfW(outPath, L"%smhtml-thumb-%lu-%lu.png", tempDir, GetCurrentProcessId(), NextTempSeq());
 
     // --- Try named pipe to resident helper ---
     static const wchar_t* PIPE_NAME = L"\\\\.\\pipe\\MhtmlThumb";
@@ -277,12 +323,9 @@ IFACEMETHODIMP CMhtmlThumbnailProvider::GetThumbnail(UINT cx, HBITMAP* phbmp, WT
     }
 
     // --- Load PNG result ---
-    ULONG_PTR token = 0;
-    Gdiplus::GdiplusStartupInput si;
-    Gdiplus::GdiplusStartup(&token, &si, nullptr);
+    EnsureGdiplus();
     HBITMAP hbmp = LoadPngAsHBitmap(outPath);
     DeleteFileW(outPath);
-    Gdiplus::GdiplusShutdown(token);
     if (!hbmp) { ThumbLog("LoadPng failed"); return E_FAIL; }
     *phbmp = hbmp;
     ThumbLog("GetThumbnail OK");

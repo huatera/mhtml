@@ -25,6 +25,16 @@ static void DllRelease() { InterlockedDecrement(&g_cRefModule); }
 // --- Debug log to C:\Temp\mhtml-shim.log ---
 static void ShimLog(const char* msg)
 {
+    // Debug logging is opt-in: it costs a CreateFile/WriteFile/CloseHandle per
+    // call, and this DLL runs inside explorer / prevhost.
+    static int dbgOn = -1;
+    if (dbgOn < 0)
+    {
+        char v[8] = {0};
+        dbgOn = (GetEnvironmentVariableA("MHTML_SHIM_DEBUG", v, 7) > 0 && v[0] == '1') ? 1 : 0;
+    }
+    if (dbgOn == 0) return;
+
     // Use GetTempPathA — Low IL prevhost has its own IL-isolated temp that's always writable
     char path[MAX_PATH] = {0};
     DWORD n = GetTempPathA(MAX_PATH, path);
@@ -83,6 +93,10 @@ public:
     ~CMhtmlPreviewHandler()
     {
         ShimLog("CMhtmlPreviewHandler dtor");
+        // Shell is not required to call Unload() before releasing us -- if it
+        // skips it, everything below would leak in the host process forever.
+        ReleaseChild();
+        if (m_site) { m_site->Release(); m_site = nullptr; }
         DllRelease();
     }
 
@@ -113,6 +127,9 @@ public:
     IFACEMETHODIMP GetSite(REFIID riid, void** ppv) override;
 
 private:
+    // Destroys the stub window and kills/closes the spawned helper process.
+    // Safe to call repeatedly; used by DoPreview, Unload and the destructor.
+    void ReleaseChild();
     LONG m_cRef;
     std::wstring m_file;
     HWND m_parent;
@@ -203,6 +220,10 @@ IFACEMETHODIMP CMhtmlPreviewHandler::DoPreview()
     if (!m_parent) { ShimLog("no parent hwnd"); return E_FAIL; }
     if (m_file.empty()) { ShimLog("no file"); return E_FAIL; }
 
+    // Shell may preview another file without calling Unload() in between.
+    // Without this, each re-preview leaks a window and a process handle here.
+    ReleaseChild();
+
     // If Shell didn't call SetRect before DoPreview, m_bounds is (0,0,0,0).
     // Query the parent's client rect ourselves so we have a valid size to pass on.
     if (m_bounds.right - m_bounds.left <= 0 || m_bounds.bottom - m_bounds.top <= 0) {
@@ -290,9 +311,8 @@ IFACEMETHODIMP CMhtmlPreviewHandler::DoPreview()
     return S_OK;
 }
 
-IFACEMETHODIMP CMhtmlPreviewHandler::Unload()
+void CMhtmlPreviewHandler::ReleaseChild()
 {
-    ShimLog("Unload");
     if (m_child) { DestroyWindow(m_child); m_child = nullptr; }
     if (m_pi.hProcess) {
         TerminateProcess(m_pi.hProcess, 0);
@@ -301,10 +321,16 @@ IFACEMETHODIMP CMhtmlPreviewHandler::Unload()
         if (m_pi.hThread) CloseHandle(m_pi.hThread);
         ZeroMemory(&m_pi, sizeof(m_pi));
         m_proc = nullptr;
-        ShimLog("Unload terminated child proc");
+        ShimLog("released child proc");
     } else if (m_proc) {
         CloseHandle(m_proc); m_proc = nullptr;
     }
+}
+
+IFACEMETHODIMP CMhtmlPreviewHandler::Unload()
+{
+    ShimLog("Unload");
+    ReleaseChild();
     m_file.clear();
     return S_OK;
 }

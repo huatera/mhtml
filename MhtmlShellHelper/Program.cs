@@ -679,9 +679,15 @@ public sealed class NativePreviewContext : ApplicationContext
 {
     readonly NativePreviewHost host;
     readonly System.Windows.Forms.Timer timer = new();
+    readonly IntPtr parentHwnd;
+    int parentGoneTicks;
+
+    [DllImport("user32.dll")]
+    static extern bool IsWindow(IntPtr hWnd);
 
     public NativePreviewContext(IntPtr parentHwnd, string filePath, int l, int t, int r, int b)
     {
+        this.parentHwnd = parentHwnd;
         host = new NativePreviewHost(parentHwnd, filePath, l, t, r, b);
         host.Closed += (_, _) => ExitThread();
 
@@ -713,6 +719,23 @@ public sealed class NativePreviewContext : ApplicationContext
         {
             try { host.SyncBounds(); }
             catch { }
+
+            // Watchdog: the preview pane window can disappear without Shell ever
+            // calling IPreviewHandler::Unload. Before this check the helper
+            // process (and its whole WebView2 tree, ~150-300 MB) would then live
+            // forever -- one leftover per file previewed.
+            if (parentHwnd != IntPtr.Zero && !IsWindow(parentHwnd))
+            {
+                if (++parentGoneTicks >= 4)
+                {
+                    try { host.Dispose(); } catch { }
+                    ExitThread();
+                }
+            }
+            else
+            {
+                parentGoneTicks = 0;
+            }
         };
         timer.Start();
     }
@@ -741,6 +764,7 @@ public sealed class NativePreviewHost : IDisposable
     CoreWebView2Controller? controller;
     CoreWebView2? webview;
     bool disposed;
+    string udfPath = "";   // per-process WebView2 data folder, removed on exit
 
     const int WS_CHILD = 0x40000000;
     const int WS_VISIBLE = 0x10000000;
@@ -868,6 +892,7 @@ public sealed class NativePreviewHost : IDisposable
                 SetStatus("UDF ALL FAILED: " + (lastEx?.Message ?? "unknown"));
                 return;
             }
+            udfPath = udf;
             SetStatus("UDF=" + udf);
 
             var env = await CoreWebView2Environment.CreateAsync(Program.GetWv2RuntimePath(), udf);
@@ -994,6 +1019,27 @@ public sealed class NativePreviewHost : IDisposable
         {
             try { DestroyWindow(hwnd); } catch { }
             hwnd = IntPtr.Zero;
+        }
+
+        // Delete the WebView2 data folder for this preview process. Without this
+        // every previewed file left a ~5 MB WV2-<pid> folder behind forever.
+        if (udfPath.Length > 0)
+        {
+            for (int attempt = 0; attempt < 6; attempt++)
+            {
+                try
+                {
+                    if (!Directory.Exists(udfPath)) break;
+                    Directory.Delete(udfPath, recursive: true);
+                    break;
+                }
+                catch
+                {
+                    // msedgewebview2 may still be shutting down; brief retry.
+                    Thread.Sleep(250);
+                }
+            }
+            udfPath = "";
         }
 
         Closed?.Invoke(this, EventArgs.Empty);
