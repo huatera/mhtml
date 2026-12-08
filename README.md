@@ -2,6 +2,18 @@
 
 Open `.mht` / `.mhtml` web archives in a fast, dark-mode-friendly viewer — and get previews + thumbnails right inside Windows Explorer. Built on Microsoft Edge WebView2.
 
+## Download
+
+Grab an installer from the [latest release](https://github.com/huatera/mhtml/releases/latest):
+
+| Variant | Size | When to use it |
+|---|---|---|
+| `MhtmlShellExt-Setup-<version>.exe` | ~50 MB | Default. Bundles the small official WebView2 bootstrapper and only downloads the runtime if the machine lacks it. |
+| `MhtmlShellExt-Setup-<version>-offline.exe` | ~251 MB | Target machine has no internet access. |
+| `MhtmlShellExt-Setup-<version>-selfcontained.exe` | ~267 MB | No system WebView2 at all - bundles the official Fixed Version runtime. |
+
+All installers target Windows 10 1809+ / Windows 11 (x64) and place the MIT `LICENSE.txt` in the install directory. Verify downloads against `SHA256SUMS.txt`.
+
 ## Explorer preview
 
 The same `.mht` archive in Explorer — before / after:
